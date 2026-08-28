@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { mkdir, writeFile } from "fs/promises";
-import path from "path";
+import { put } from "@vercel/blob";
 import { getUserFromToken } from "@/lib/getUser";
 import { rateLimit, createRateLimitResponse } from "@/lib/rateLimit";
 
@@ -50,23 +49,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const safeOriginalName = path.basename(file.name).replace(/\s+/g, "-").replace(/[^a-zA-Z0-9._-]/g, "");
+    const safeOriginalName = file.name
+      .replace(/\s+/g, "-")
+      .replace(/[^a-zA-Z0-9._-]/g, "");
     const fileName = `${userToken.userId}-${Date.now()}-${safeOriginalName || "upload"}`;
-    const uploadDir = path.join(process.cwd(), "public", "uploads");
-    const filePath = path.join(uploadDir, fileName);
-
-    await mkdir(uploadDir, { recursive: true });
-
+    
     const bytes = await file.arrayBuffer();
-    const buffer = Buffer.from(bytes);
-    await writeFile(filePath, buffer);
-
-    const fileUrl = `/uploads/${fileName}`;
+    const blob = await put(fileName, bytes, {
+      access: "public",
+    });
 
     return NextResponse.json({
       message: "Image uploaded successfully",
-      url: fileUrl,
-      fileName,
+      url: blob.url,
+      fileName: blob.filename,
       size: file.size,
     });
   } catch (error) {
